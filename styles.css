@@ -173,6 +173,8 @@ select:focus {
     /* Important for flex children */
     scrollbar-width: thin;
     scrollbar-color: var(--glass-highlight) transparent;
+    padding-bottom: 30px;
+    /* Add space below columns globally */
 }
 
 .board-container::-webkit-scrollbar {
@@ -315,6 +317,8 @@ select:focus {
     padding: 4px;
     scrollbar-width: thin;
     scrollbar-color: var(--glass-highlight) transparent;
+    padding-bottom: 100px;
+    /* Ensure content isn't cut off globally */
 }
 
 .task-list::-webkit-scrollbar {
@@ -614,15 +618,7 @@ select:focus {
         width: 95%;
     }
 
-    .task-list {
-        padding-bottom: 100px;
-        /* Ensure content isn't cut off on mobile */
-    }
 
-    .board-container {
-        padding-bottom: 16px;
-        /* Add space below columns */
-    }
 }
 
 @media (max-width: 480px) {
