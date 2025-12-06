@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowBoard - Visual Task Management</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="app-background"></div>
+    <div class="app-container">
+        <header class="main-header">
+            <div class="logo-area">
+                <h1>FlowBoard</h1>
+                <span class="tagline">Visual task management made elegant</span>
+            </div>
+
+            <div class="controls-area">
+                <div class="template-selector">
+                    <label for="board-template">Template:</label>
+                    <select id="board-template">
+                        <option value="custom">Custom Board</option>
+                        <option value="restaurant">Restaurant</option>
+                        <option value="software">Software Dev</option>
+                        <option value="todo">To-Do List</option>
+                        <option value="project">Project Management</option>
+                        <option value="content">Content Creation</option>
+                        <option value="sales">Sales Pipeline</option>
+                        <option value="event">Event Planning</option>
+                    </select>
+                </div>
+                <!-- Add Task Button -->
+                <button id="add-task-btn" class="btn-primary">
+                    <span class="icon">+</span> New Task
+                </button>
+            </div>
+        </header>
+
+        <main class="board-container" id="board-container">
+            <!-- Columns will be injected here by JS -->
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="task-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <span class="close-modal">&times;</span>
+            <h2>Create New Task</h2>
+            <form id="create-task-form">
+                <div class="form-group">
+                    <label for="task-content">Task Description</label>
+                    <textarea id="task-content" placeholder="What needs to be done?" required></textarea>
+                </div>
+                <button type="submit" class="btn-primary full-width">Add to First Column</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
