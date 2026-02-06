@@ -18,6 +18,8 @@
             font-family: 'Outfit', sans-serif;
             color: #fff;
             overflow: hidden;
+            padding: 0 20px;
+            /* Added padding for mobile safety */
         }
 
         .login-container {
@@ -296,8 +298,12 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h3>Admin Dashboard</h3>
                 <button id="logout-btn" class="action-btn" title="Logout"
-                    style="color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.3); border-radius: 5px; padding: 4px 8px;">
-                    ⏻
+                    style="color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.3); border-radius: 5px; padding: 4px 8px; display: flex; align-items: center; justify-content: center;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                        <line x1="12" y1="2" x2="12" y2="12"></line>
+                    </svg>
                 </button>
             </div>
 
