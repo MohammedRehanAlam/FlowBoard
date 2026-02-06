@@ -33,8 +33,11 @@ body {
     animation: gradientBG 20s ease infinite;
     color: var(--text-main);
     height: 100vh;
+    height: 100dvh;
+    /* Dynamic viewport height for mobile */
     width: 100vw;
     overflow: hidden;
+    /* Prevent body scroll */
 }
 
 @keyframes gradientBG {
@@ -55,6 +58,7 @@ body {
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     padding: 16px;
     gap: 16px;
 }
@@ -74,6 +78,18 @@ body {
     flex-shrink: 0;
 }
 
+.logo-area {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.logo-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 .logo-area h1 {
     font-weight: 700;
     font-size: 1.8rem;
@@ -82,7 +98,33 @@ body {
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    margin-bottom: 4px;
+    margin-bottom: 0;
+}
+
+.btn-logout {
+    background: rgba(255, 107, 107, 0.15);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+    color: var(--danger-color);
+    padding: 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+}
+
+.btn-logout:hover {
+    background: var(--danger-color);
+    color: white;
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+}
+
+.btn-logout .icon {
+    font-size: 1rem;
 }
 
 .tagline {
@@ -167,14 +209,18 @@ select:focus {
     display: flex;
     overflow-x: auto;
     overflow-y: hidden;
-    gap: 20px;
+    gap: 16px;
     padding: 8px;
     min-height: 0;
     /* Important for flex children */
     scrollbar-width: thin;
     scrollbar-color: var(--glass-highlight) transparent;
-    padding-bottom: 30px;
+    padding-bottom: 20px;
     /* Add space below columns globally */
+    scroll-snap-type: x mandatory;
+    /* Snap behavior */
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
 }
 
 .board-container::-webkit-scrollbar {
@@ -202,6 +248,9 @@ select:focus {
     height: 100%;
     /* Full height of board container */
     transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    scroll-snap-align: center;
+    /* Snap to center */
+    scroll-snap-stop: always;
 }
 
 .column:hover {
@@ -657,6 +706,7 @@ select:focus {
         min-width: 85vw;
         max-width: 85vw;
         padding: 12px;
+        scroll-snap-align: center;
     }
 
     .column-title-input {

@@ -2,8 +2,15 @@
  * Modern Kanban Board - Core Logic
  */
 
+import { db } from './firebase-config.js';
+import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.2.0/firebase-firestore.js";
+import { requireAuth, logout } from './auth.js';
+
+// --- Auth Check ---
+const currentUser = requireAuth();
+const USER_ID = currentUser.userId;
+
 // --- Constants & Config ---
-const STORAGE_KEY = 'kanban_board_data_v1';
 const TIMER_DURATION_MS = 20 * 60 * 1000; // 20 minutes
 const TEMPLATES = {
     custom: ['To Do', 'In Progress', 'Done'],
@@ -17,51 +24,39 @@ const TEMPLATES = {
 };
 
 // --- State Management ---
-let boardData = {
-    template: 'custom',
-    columns: [],
-    // Example Column Structure:
-    // { id: 'col-123', title: 'To Do', tasks: [] }
-    // Task Structure:
-    // { id: 'task-123', content: 'Example', timestamp: Date.now(), enteredFinalColumnAt: null }
+// New Structure: { activeTemplate: 'string', savedBoards: { 'templateKey': [columns...] } }
+let appData = {
+    activeTemplate: 'custom',
+    savedBoards: {}
 };
 
-let editingTaskInfo = null; // { taskId, colIndex } showing modal is for edit
+let editingTaskInfo = null;
 
 // --- Initialization ---
-document.addEventListener('DOMContentLoaded', () => {
-    loadBoard();
+document.addEventListener('DOMContentLoaded', async () => {
+    setupUI();
+    await loadBoard();
     setupEventListeners();
-    // Start the timer check loop
     setInterval(checkTimers, 1000);
 });
 
+function setupUI() {
+    // Logout button is now static in HTML
+    const logoutBtn = document.getElementById('logout-btn-main');
+    if (logoutBtn) {
+        logoutBtn.onclick = logout;
+    }
+}
+
 function setupEventListeners() {
-    // Template Selector
     const templateSelector = document.getElementById('board-template');
     if (templateSelector) {
         templateSelector.addEventListener('change', (e) => {
             const newTemplate = e.target.value;
-
-            // If switching to a predefined template (not custom), warn about data loss
-            if (newTemplate !== 'custom' && boardData.columns.length > 0) {
-                const hasAnyTasks = boardData.columns.some(col => col.tasks.length > 0);
-                const message = hasAnyTasks
-                    ? "⚠️ Warning: Changing the template will CHANGE all your current columns and also DELETE all tasks!\n\nAre you sure you want to continue?"
-                    : "⚠️ Warning: Changing the template will CHANGE all your current columns!\n\nAre you sure you want to continue?";
-
-                if (!confirm(message)) {
-                    // User cancelled, revert the dropdown
-                    e.target.value = boardData.template;
-                    return;
-                }
-            }
-
-            applyTemplate(newTemplate);
+            switchTemplate(newTemplate);
         });
     }
 
-    // Add Task / Edit Task Global Modal
     const modal = document.getElementById('task-modal');
     const addBtn = document.getElementById('add-task-btn');
     const closeBtn = document.querySelector('.close-modal');
@@ -70,7 +65,7 @@ function setupEventListeners() {
     const modalSubmitBtn = modal.querySelector('button[type="submit"]');
 
     addBtn.onclick = () => {
-        editingTaskInfo = null; // Reset edit state
+        editingTaskInfo = null;
         modalTitle.textContent = "Create New Task";
         modalSubmitBtn.textContent = "Add to First Column";
         document.getElementById('task-content').value = '';
@@ -89,10 +84,8 @@ function setupEventListeners() {
         const content = document.getElementById('task-content').value;
         if (content.trim()) {
             if (editingTaskInfo) {
-                // Update existing task
                 updateTaskContent(editingTaskInfo.taskId, content);
             } else {
-                // Add new task
                 addTask(content);
             }
             document.getElementById('task-content').value = '';
@@ -101,44 +94,94 @@ function setupEventListeners() {
     };
 }
 
-// --- Persistence ---
-function saveBoard() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(boardData));
-    renderBoard();
+// --- Persistence (Firebase) ---
+async function saveBoard() {
+    try {
+        const boardRef = doc(db, "boards", USER_ID);
+        await setDoc(boardRef, appData);
+        // UI update not strictly needed here as local state is already updated, but good for sync?
+        // Actually, renderBoard covers local state. 
+        console.log("Board saved.");
+    } catch (error) {
+        console.error("Error saving board:", error);
+    }
 }
 
-function loadBoard() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-        boardData = JSON.parse(stored);
+async function loadBoard() {
+    try {
+        const boardRef = doc(db, "boards", USER_ID);
+        const docSnap = await getDoc(boardRef);
+
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            // Migration check: if old structure (no savedBoards), convert it
+            if (!data.savedBoards && data.columns) {
+                appData = {
+                    activeTemplate: data.template || 'custom',
+                    savedBoards: {
+                        [data.template || 'custom']: data.columns
+                    }
+                };
+            } else {
+                appData = data;
+            }
+        } else {
+            // New user defaults
+            appData = {
+                activeTemplate: 'restaurant',
+                savedBoards: {}
+            };
+            // Initialize default board
+            appData.savedBoards['restaurant'] = createDefaultColumns('restaurant');
+        }
+
+        // Update UI
         const templateSelector = document.getElementById('board-template');
-        if (templateSelector) templateSelector.value = boardData.template;
-    } else {
-        applyTemplate('restaurant'); 
-        const templateSelector = document.getElementById('board-template');
-        if (templateSelector) templateSelector.value = 'restaurant';
+        if (templateSelector) templateSelector.value = appData.activeTemplate;
+
+        // Ensure current board exists (if corrupted or something)
+        if (!getCurrentColumns()) {
+            appData.savedBoards[appData.activeTemplate] = createDefaultColumns(appData.activeTemplate);
+        }
+
+        renderBoard();
+
+    } catch (error) {
+        console.error("Error loading board:", error);
+        alert("Failed to load your board.");
     }
-    renderBoard();
 }
 
 // --- Core Logic ---
 
-function applyTemplate(templateKey) {
-    if (templateKey === 'custom') return;
+function getCurrentColumns() {
+    return appData.savedBoards[appData.activeTemplate];
+}
 
-    const titles = TEMPLATES[templateKey];
-    boardData.template = templateKey;
-    boardData.columns = titles.map((title, index) => ({
+function createDefaultColumns(templateKey) {
+    const titles = TEMPLATES[templateKey] || TEMPLATES['custom'];
+    return titles.map((title, index) => ({
         id: `col-${Date.now()}-${index}`,
         title: title,
         tasks: []
     }));
+}
 
+function switchTemplate(newTemplate) {
+    appData.activeTemplate = newTemplate;
+
+    // Check if we have data for this template
+    if (!appData.savedBoards[newTemplate]) {
+        appData.savedBoards[newTemplate] = createDefaultColumns(newTemplate);
+    }
+
+    renderBoard();
     saveBoard();
 }
 
 function addTask(content) {
-    if (boardData.columns.length === 0) return;
+    const columns = getCurrentColumns();
+    if (!columns || columns.length === 0) return;
 
     const newTask = {
         id: `task-${Date.now()}`,
@@ -147,15 +190,18 @@ function addTask(content) {
         enteredFinalColumnAt: null
     };
 
-    boardData.columns[0].tasks.push(newTask);
+    columns[0].tasks.push(newTask);
+    renderBoard(); // Update UI immediately
     saveBoard();
 }
 
 function updateTaskContent(taskId, newContent) {
-    for (const col of boardData.columns) {
+    const columns = getCurrentColumns();
+    for (const col of columns) {
         const task = col.tasks.find(t => t.id === taskId);
         if (task) {
             task.content = newContent;
+            renderBoard();
             saveBoard();
             return;
         }
@@ -167,8 +213,10 @@ function renderBoard() {
     const container = document.getElementById('board-container');
     container.innerHTML = '';
 
+    const columns = getCurrentColumns();
+
     // Render existing columns
-    boardData.columns.forEach((col, colIndex) => {
+    columns.forEach((col, colIndex) => {
         const colEl = document.createElement('div');
         colEl.className = 'column';
         colEl.innerHTML = `
@@ -186,13 +234,13 @@ function renderBoard() {
             </div>
         `;
 
-        // Listener for title change -> Custom
+        // Listener for title change
         const input = colEl.querySelector('.column-title-input');
         input.addEventListener('change', (e) => {
-            boardData.columns[colIndex].title = e.target.value;
-            boardData.template = 'custom';
-            const templateSelector = document.getElementById('board-template');
-            if (templateSelector) templateSelector.value = 'custom';
+            columns[colIndex].title = e.target.value;
+            // If we are in a preset, renaming theoretically makes it "custom" 
+            // BUT, user wants to save state per board. 
+            // Let's keep it under the current template key for now to avoid complexity of "renaming the board key".
             saveBoard();
         });
 
@@ -227,18 +275,15 @@ function createTaskElement(task, colIndex) {
     el.id = task.id;
 
     let timerHtml = '';
+    const columns = getCurrentColumns();
     const isFirstColumn = colIndex === 0;
-    const isFinalColumn = colIndex === boardData.columns.length - 1;
+    const isFinalColumn = colIndex === columns.length - 1;
 
     // Timer logic visual
     if (isFinalColumn && task.enteredFinalColumnAt) {
         timerHtml = `<div class="timer-badge" id="timer-${task.id}">⏳ <span class="time-left">...</span></div>`;
     }
 
-    // Button Logic
-    // FIRST COLUMN: Show Edit, Hide Delete
-    // LAST COLUMN: Show Delete
-    // MIDDLE: Show neither (just move)
     let leftBtn = '';
     let middleBtn = '';
     let rightBtn = '';
@@ -247,7 +292,7 @@ function createTaskElement(task, colIndex) {
         leftBtn = `<button class="control-btn" onclick="moveTask('${task.id}', -1)" title="Move Back">←</button>`;
     }
 
-    if (colIndex < boardData.columns.length - 1) {
+    if (colIndex < columns.length - 1) {
         rightBtn = `<button class="control-btn" onclick="moveTask('${task.id}', 1)" title="Move Forward">→</button>`;
     }
 
@@ -270,7 +315,6 @@ function createTaskElement(task, colIndex) {
         </div>
     `;
 
-    // Drag API Handlers
     el.addEventListener('dragstart', (e) => {
         el.classList.add('dragging');
         e.dataTransfer.setData('text/plain', JSON.stringify({
@@ -291,37 +335,36 @@ function createTaskElement(task, colIndex) {
 // --- Column Management ---
 
 window.addNewColumn = function () {
-    boardData.columns.push({
+    const columns = getCurrentColumns();
+    columns.push({
         id: `col-${Date.now()}`,
         title: 'New Column',
         tasks: []
     });
-    boardData.template = 'custom';
-    const templateSelector = document.getElementById('board-template');
-    if (templateSelector) templateSelector.value = 'custom';
+    renderBoard();
     saveBoard();
 };
 
 window.deleteColumn = function (colIndex) {
-    if (boardData.columns[colIndex].tasks.length > 0) {
+    const columns = getCurrentColumns();
+    if (columns[colIndex].tasks.length > 0) {
         if (!confirm("This column has tasks. Are you sure you want to delete it and all its tasks?")) {
             return;
         }
     }
-    boardData.columns.splice(colIndex, 1);
-    boardData.template = 'custom';
-    const templateSelector = document.getElementById('board-template');
-    if (templateSelector) templateSelector.value = 'custom';
+    columns.splice(colIndex, 1);
+    renderBoard();
     saveBoard();
 };
 
 // --- Task Actions ---
 
 window.openEditTaskModal = function (taskId) {
-    // Find task
     let task = null;
     let colIndex = -1;
-    boardData.columns.forEach((col, idx) => {
+    const columns = getCurrentColumns();
+
+    columns.forEach((col, idx) => {
         const found = col.tasks.find(t => t.id === taskId);
         if (found) {
             task = found;
@@ -330,10 +373,6 @@ window.openEditTaskModal = function (taskId) {
     });
 
     if (!task) return;
-
-    // Setup Validation: Can only edit in first column? 
-    // User requested: "when the task generated is still in the first columns... show a edit button"
-    // So we only show the button there. No extra validation needed here if hidden elsewhere.
 
     editingTaskInfo = { taskId, colIndex };
     const modal = document.getElementById('task-modal');
@@ -349,12 +388,12 @@ window.openEditTaskModal = function (taskId) {
 };
 
 window.moveTask = function (taskId, direction) {
-    // Find task
     let currentColIndex = -1;
     let taskIndex = -1;
     let task = null;
+    const columns = getCurrentColumns();
 
-    boardData.columns.forEach((col, cIndex) => {
+    columns.forEach((col, cIndex) => {
         const tIndex = col.tasks.findIndex(t => t.id === taskId);
         if (tIndex !== -1) {
             currentColIndex = cIndex;
@@ -367,31 +406,31 @@ window.moveTask = function (taskId, direction) {
 
     const newColIndex = currentColIndex + direction;
 
-    if (newColIndex < 0 || newColIndex >= boardData.columns.length) return;
+    if (newColIndex < 0 || newColIndex >= columns.length) return;
 
-    boardData.columns[currentColIndex].tasks.splice(taskIndex, 1);
+    columns[currentColIndex].tasks.splice(taskIndex, 1);
 
-    const isFinalColumn = newColIndex === boardData.columns.length - 1;
+    const isFinalColumn = newColIndex === columns.length - 1;
     if (isFinalColumn) {
         task.enteredFinalColumnAt = Date.now();
     } else {
         task.enteredFinalColumnAt = null;
     }
 
-    boardData.columns[newColIndex].tasks.push(task);
+    columns[newColIndex].tasks.push(task);
+    renderBoard();
     saveBoard();
 };
 
 window.deleteTask = function (taskId) {
-    // Bug Fix: Check if confirmed, then find and splice.
-    // Explicitly iterating to find.
     if (!confirm("Are you sure you want to delete this task?")) return;
     performDelete(taskId);
 };
 
 function performDelete(taskId) {
     let found = false;
-    boardData.columns.forEach(col => {
+    const columns = getCurrentColumns();
+    columns.forEach(col => {
         const tIndex = col.tasks.findIndex(t => t.id === taskId);
         if (tIndex !== -1) {
             col.tasks.splice(tIndex, 1);
@@ -400,6 +439,7 @@ function performDelete(taskId) {
     });
 
     if (found) {
+        renderBoard();
         saveBoard();
     } else {
         console.error("Task not found for deletion:", taskId);
@@ -407,8 +447,9 @@ function performDelete(taskId) {
 }
 
 function checkTimers() {
-    if (boardData.columns.length === 0) return;
-    const finalCol = boardData.columns[boardData.columns.length - 1];
+    const columns = getCurrentColumns();
+    if (!columns || columns.length === 0) return;
+    const finalCol = columns[columns.length - 1];
     let changed = false;
 
     const now = Date.now();

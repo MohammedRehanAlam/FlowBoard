@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - FlowBoard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Specific Login Styles */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 400px;
+            padding: 2.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            /* Glassmorphism */
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            position: relative;
+            z-index: 10;
+            transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
+            /* Smooth expansion */
+        }
+
+        /* Expanded Mode for Admin */
+        .login-container.admin-mode {
+            max-width: 1200px;
+            width: 95%;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            /* Hide scrollbars on container itself */
+        }
+
+        /* Adjust internal layout for Admin Mode */
+        .login-container.admin-mode #admin-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            margin-top: 1rem;
+            overflow: hidden;
+            /* Prevent double scroll */
+        }
+
+        .login-container.admin-mode .user-table-container {
+            flex: 1;
+            max-height: none;
+            /* Fill remaining height */
+            margin-top: 20px;
+            overflow-y: auto;
+            /* Scroll table internally */
+            background: rgba(0, 0, 0, 0.15);
+            /* Slightly darker for contrast */
+        }
+
+        .login-header h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #a8d5ff, #fff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-header p {
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: #bdc3c7;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+            color: #fff;
+            font-family: inherit;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            margin-top: 1rem;
+            font-size: 1rem;
+        }
+
+        #error-msg {
+            color: #e74c3c;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        /* Admin Dashboard Section */
+        #admin-panel {
+            display: none;
+            /* Hidden by default */
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: left;
+        }
+
+        #admin-panel h3 {
+            margin-top: 0;
+            font-size: 1.2rem;
+            color: #f1c40f;
+        }
+
+        .success-msg {
+            color: #2ecc71;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+            display: none;
+        }
+
+        .user-table-container {
+            margin-top: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .user-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .user-table th,
+        .user-table td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .user-table th {
+            background: rgba(255, 255, 255, 0.05);
+            color: #f1c40f;
+            position: sticky;
+            top: 0;
+            backdrop-filter: blur(5px);
+        }
+
+        .password-field {
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+
+        .action-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 4px;
+            margin-right: 4px;
+            color: rgba(255, 255, 255, 0.7);
+            transition: color 0.2s;
+        }
+
+        .action-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .btn-toggle-pass:hover {
+            color: #3498db;
+        }
+
+        .btn-freeze:hover {
+            color: #3498db;
+        }
+
+        .btn-freeze.frozen {
+            color: #3498db;
+            /* Frozen state (ice blue) */
+        }
+
+        .btn-freeze.active {
+            color: #e67e22;
+            /* Active/Unfrozen state (warm) */
+        }
+
+        .btn-delete:hover {
+            color: #e74c3c;
+        }
+
+        .frozen-row {
+            opacity: 0.5;
+            background: rgba(52, 152, 219, 0.1);
+        }
+
+        .create-toggle-btn {
+            background: rgba(39, 174, 96, 0.2);
+            border: 1px solid #27ae60;
+            color: #2ecc71;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+            width: 100%;
+            transition: all 0.2s;
+        }
+
+        .create-toggle-btn:hover {
+            background: rgba(39, 174, 96, 0.4);
+        }
+
+        #create-user-section {
+            display: none;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-background"></div>
+
+    <div class="login-container">
+        <div class="login-header">
+            <h1>FlowBoard</h1>
+            <p>Sign in to your workspace</p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form">
+            <div class="form-group">
+                <label for="user-id">User ID</label>
+                <input type="text" id="user-id" placeholder="Enter your ID" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn-primary">Sign In</button>
+            <p id="error-msg"></p>
+        </form>
+
+        <!-- Admin Dashboard (Only visible to Admin) -->
+        <div id="admin-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3>Admin Dashboard</h3>
+                <button id="logout-btn" class="action-btn" title="Logout"
+                    style="color: #e74c3c; border: 1px solid rgba(231, 76, 60, 0.3); border-radius: 5px; padding: 4px 8px;">
+                    ⏻
+                </button>
+            </div>
+
+            <!-- Toolbar -->
+            <div style="display: flex; gap: 10px; margin-bottom: 1rem;">
+                <button id="toggle-create-btn" class="create-toggle-btn" style="flex: 1; margin-bottom: 0;">+ Create New
+                    User</button>
+                <button id="sync-users-btn" class="create-toggle-btn"
+                    style="flex: 1; margin-bottom: 0; background: rgba(52, 152, 219, 0.2); border-color: #3498db; color: #3498db;">
+                    ↻ Sync Users
+                </button>
+            </div>
+
+            <!-- Collapsible Create User Form -->
+            <div id="create-user-section">
+                <form id="create-user-form">
+                    <div class="form-group">
+                        <label>New User ID</label>
+                        <input type="text" id="new-user-id" required>
+                    </div>
+                    <div class="form-group">
+                        <label>New User Name</label>
+                        <input type="text" id="new-user-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>New Password</label>
+                        <input type="password" id="new-user-password" required>
+                    </div>
+                    <button type="submit" class="btn-primary" style="background: #27ae60;">Create User</button>
+                    <p class="success-msg" id="create-msg"></p>
+                </form>
+            </div>
+
+            <!-- User List -->
+            <h4 style="margin: 0 0 10px 0; color: #bdc3c7;">User Management</h4>
+            <div class="user-table-container">
+                <table class="user-table">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Password</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="user-table-body">
+                        <!-- Rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { login, createUser, getSession, logout, subscribeToUsers, updateUserStatus, deleteUser, syncStaticUsersToFirestore } from './auth.js';
+
+        const loginForm = document.getElementById('login-form');
+        const errorMsg = document.getElementById('error-msg');
+        const adminPanel = document.getElementById('admin-panel');
+        const createUserForm = document.getElementById('create-user-form');
+        const createMsg = document.getElementById('create-msg');
+        const logoutBtn = document.getElementById('logout-btn');
+        const toggleCreateBtn = document.getElementById('toggle-create-btn');
+        const syncUsersBtn = document.getElementById('sync-users-btn');
+        const createUserSection = document.getElementById('create-user-section');
+        const userTableBody = document.getElementById('user-table-body');
+
+        // State for logic
+        let usersUnsubscribe = null;
+
+        // Check if already logged in
+        const session = getSession();
+        if (session) {
+            if (session.role === 'admin') {
+                showAdminPanel();
+            } else {
+                window.location.href = 'index.html';
+            }
+        }
+
+        loginForm.onsubmit = async (e) => {
+            e.preventDefault();
+            errorMsg.style.display = 'none';
+            const userId = document.getElementById('user-id').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const result = await login(userId, password);
+                if (result.success) {
+                    if (result.user.role === 'admin') {
+                        showAdminPanel();
+                    } else {
+                        window.location.href = 'index.html';
+                    }
+                } else {
+                    errorMsg.textContent = result.message;
+                    errorMsg.style.display = 'block';
+                }
+            } catch (err) {
+                console.error("Login System Error:", err);
+                errorMsg.textContent = "System Error: " + err.message;
+                errorMsg.style.display = 'block';
+            }
+        };
+
+        // Create User Toggle
+        toggleCreateBtn.onclick = () => {
+            const isHidden = createUserSection.style.display === 'none' || createUserSection.style.display === '';
+            createUserSection.style.display = isHidden ? 'block' : 'none';
+            toggleCreateBtn.textContent = isHidden ? '- Cancel Creation' : '+ Create New User';
+
+            if (!isHidden) {
+                // Determine style when hidden (reverting)
+                toggleCreateBtn.style.background = 'rgba(39, 174, 96, 0.2)';
+                toggleCreateBtn.style.color = '#2ecc71';
+                toggleCreateBtn.style.borderColor = '#27ae60';
+            } else {
+                // Active style
+                toggleCreateBtn.style.background = 'rgba(255, 255, 255, 0.1)';
+                toggleCreateBtn.style.color = '#bdc3c7';
+                toggleCreateBtn.style.borderColor = '#7f8c8d';
+            }
+        };
+
+        createUserForm.onsubmit = async (e) => {
+            e.preventDefault();
+            createMsg.style.display = 'none';
+
+            const newId = document.getElementById('new-user-id').value;
+            const newName = document.getElementById('new-user-name').value;
+            const newPass = document.getElementById('new-user-password').value;
+
+            const result = await createUser(newId, newPass, newName);
+
+            createMsg.textContent = result.message;
+            createMsg.style.color = result.success ? '#2ecc71' : '#e74c3c';
+            createMsg.style.display = 'block';
+
+            if (result.success) {
+                createUserForm.reset();
+                // Optionally hide form after success
+                // createUserSection.style.display = 'none';
+                // toggleCreateBtn.textContent = '+ Create New User';
+            }
+        };
+
+        logoutBtn.onclick = () => {
+            if (usersUnsubscribe) usersUnsubscribe(); // Stop listening
+            logout();
+        };
+
+        syncUsersBtn.onclick = async () => {
+            syncUsersBtn.disabled = true;
+            syncUsersBtn.textContent = "Syncing...";
+            try {
+                const count = await syncStaticUsersToFirestore();
+                alert(`Successfully synced ${count} users from file to database.`);
+            } catch (err) {
+                alert("Sync failed: " + err.message);
+            } finally {
+                syncUsersBtn.disabled = false;
+                syncUsersBtn.innerHTML = "↻ Sync Users";
+            }
+        };
+
+        function showAdminPanel() {
+            loginForm.style.display = 'none';
+            document.querySelector('.login-header p').textContent = "Admin Control Panel";
+            adminPanel.style.display = 'block';
+
+            // Expand Container
+            document.querySelector('.login-container').classList.add('admin-mode');
+
+            // Start Real-time listener
+            if (!usersUnsubscribe) {
+                usersUnsubscribe = subscribeToUsers((users) => {
+                    renderUserTable(users);
+                });
+            }
+
+        }
+
+        function renderUserTable(users) {
+            userTableBody.innerHTML = '';
+            users.forEach(user => {
+                const tr = document.createElement('tr');
+                if (user.frozen) tr.classList.add('frozen-row');
+
+                const passFieldId = `pass-${user.userId}`;
+
+                tr.innerHTML = `
+                    <td>
+                        <div style="font-weight:600">${user.userId}</div>
+                        <div style="font-size:0.75rem; opacity:0.7">${user.name || ''}</div>
+                    </td>
+                    <td>
+                        <div style="display:flex; align-items:center;">
+                            <span id="${passFieldId}" class="password-field" type="password">••••••</span>
+                            <button class="action-btn btn-toggle-pass" onclick="window.togglePass('${passFieldId}', '${user.password}')" title="Show/Hide">
+                                👁
+                            </button>
+                        </div>
+                    </td>
+                    <td>
+                        <button class="action-btn btn-freeze ${user.frozen ? 'frozen' : 'active'}" 
+                                onclick="window.handleFreeze('${user.userId}', ${user.frozen})" 
+                                title="${user.frozen ? 'Unfreeze' : 'Freeze'}">
+                                ${user.frozen ? '❄️' : '🔥'}
+                        </button>
+                        <button class="action-btn btn-delete" 
+                                onclick="window.handleDelete('${user.userId}')" 
+                                title="Delete User">
+                                🗑
+                        </button>
+                    </td>
+                `;
+                userTableBody.appendChild(tr);
+            });
+        }
+
+        // Expose helpers to window for onclick handlers
+        window.togglePass = (elementId, realPass) => {
+            const el = document.getElementById(elementId);
+            if (el.textContent === '••••••') {
+                el.textContent = realPass;
+            } else {
+                el.textContent = '••••••';
+            }
+        };
+
+        window.handleFreeze = async (userId, currentFrozenStatus) => {
+            const newStatus = !currentFrozenStatus;
+            const action = newStatus ? "freeze" : "unfreeze";
+            if (confirm(`Are you sure you want to ${action} user ${userId}?`)) {
+                await updateUserStatus(userId, newStatus);
+            }
+        };
+
+        window.handleDelete = async (userId) => {
+            if (confirm(`Are you sure you want to PERMANENTLY delete user ${userId}? This cannot be undone.`)) {
+                await deleteUser(userId);
+            }
+        };
+
+    </script>
+</body>
+
+</html>
