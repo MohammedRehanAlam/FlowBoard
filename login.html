@@ -10,21 +10,25 @@
     <style>
         /* Specific Login Styles */
         body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
             min-height: 100vh;
+            min-height: 100dvh;
             margin: 0;
             font-family: 'Outfit', sans-serif;
             color: #fff;
-            overflow: hidden;
-            padding: 0 20px;
-            /* Added padding for mobile safety */
+            overflow-x: hidden;
+            /* vertical scroll allowed so mobile browser chrome can auto-hide */
+            padding: 16px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
 
         .login-container {
             width: 100%;
             max-width: 400px;
+            margin: auto;
+            /* Centers horizontally and vertically safely in flex parent */
             padding: 2.5rem;
             background: rgba(255, 255, 255, 0.05);
             /* Glassmorphism */
@@ -41,34 +45,27 @@
 
         /* Expanded Mode for Admin */
         .login-container.admin-mode {
-            max-width: 1200px;
-            width: 95%;
-            height: 90vh;
+            max-width: 1000px;
+            width: 100%;
+            margin: auto;
+            /* No fixed height — grows with content and is scrolled by page */
             display: flex;
             flex-direction: column;
-            overflow: hidden;
-            /* Hide scrollbars on container itself */
         }
 
         /* Adjust internal layout for Admin Mode */
         .login-container.admin-mode #admin-panel {
-            flex: 1;
             display: flex;
             flex-direction: column;
             margin-top: 1rem;
-            overflow: hidden;
-            /* Prevent double scroll */
         }
 
         .login-container.admin-mode .user-table-container {
-            flex: 1;
-            max-height: none;
-            /* Fill remaining height */
+            max-height: 55vh;
+            /* Tall enough to see rows but still scrollable internally */
             margin-top: 20px;
             overflow-y: auto;
-            /* Scroll table internally */
             background: rgba(0, 0, 0, 0.15);
-            /* Slightly darker for contrast */
         }
 
         .login-header h1 {
@@ -267,6 +264,98 @@
                 transform: translateY(0);
             }
         }
+
+        /* Inline Edit Row */
+        .edit-row td {
+            padding: 0 !important;
+            border-bottom: none !important;
+        }
+
+        .edit-row-inner {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px 12px;
+            background: rgba(52, 152, 219, 0.08);
+            border: 1px solid rgba(52, 152, 219, 0.25);
+            border-radius: 6px;
+            margin: 2px 4px 6px 4px;
+            animation: slideDown 0.2s ease;
+        }
+
+        .edit-row-inner input {
+            flex: 1;
+            min-width: 110px;
+            padding: 7px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(0, 0, 0, 0.25);
+            color: #fff;
+            font-family: inherit;
+            font-size: 0.85rem;
+        }
+
+        .edit-row-inner input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 6px rgba(52, 152, 219, 0.3);
+        }
+
+        .edit-row-inner label {
+            font-size: 0.72rem;
+            color: #bdc3c7;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .edit-field-group {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 110px;
+        }
+
+        .btn-save-edit {
+            background: rgba(52, 152, 219, 0.2);
+            border: 1px solid #3498db;
+            color: #3498db;
+            padding: 7px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            transition: all 0.2s;
+            align-self: flex-end;
+        }
+
+        .btn-save-edit:hover {
+            background: rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-cancel-edit {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #bdc3c7;
+            padding: 7px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            transition: all 0.2s;
+            align-self: flex-end;
+        }
+
+        .btn-cancel-edit:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .edit-feedback {
+            width: 100%;
+            font-size: 0.78rem;
+            margin-top: 2px;
+        }
+
+        .btn-edit:hover {
+            color: #f39c12;
+        }
     </style>
 </head>
 
@@ -345,7 +434,9 @@
                         <tr>
                             <th>User ID</th>
                             <th>Password</th>
-                            <th>Actions</th>
+                            <th style="text-align:center">Edit</th>
+                            <th style="text-align:center">Freeze</th>
+                            <th style="text-align:center">Delete</th>
                         </tr>
                     </thead>
                     <tbody id="user-table-body">
@@ -357,7 +448,7 @@
     </div>
 
     <script type="module">
-        import { login, createUser, getSession, logout, subscribeToUsers, updateUserStatus, deleteUser, syncStaticUsersToFirestore } from './auth.js';
+        import { login, createUser, getSession, logout, subscribeToUsers, updateUserStatus, deleteUser, syncStaticUsersToFirestore, updateUser } from './auth.js';
 
         const loginForm = document.getElementById('login-form');
         const errorMsg = document.getElementById('error-msg');
@@ -493,6 +584,7 @@
 
                 const passFieldId = `pass-${user.userId}`;
 
+                tr.id = `main-row-${user.userId}`;
                 tr.innerHTML = `
                     <td>
                         <div style="font-weight:600">${user.userId}</div>
@@ -506,12 +598,21 @@
                             </button>
                         </div>
                     </td>
-                    <td>
+                    <td style="text-align:center">
+                        <button class="action-btn btn-edit" 
+                                onclick="window.handleEdit('${user.userId}', '${(user.name || '').replace(/'/g, '\\&apos;')}')" 
+                                title="Edit Username / Password">
+                                ✏️
+                        </button>
+                    </td>
+                    <td style="text-align:center">
                         <button class="action-btn btn-freeze ${user.frozen ? 'frozen' : 'active'}" 
                                 onclick="window.handleFreeze('${user.userId}', ${user.frozen})" 
                                 title="${user.frozen ? 'Unfreeze' : 'Freeze'}">
-                                ${user.frozen ? '❄️' : '🔥'}
+                                 ${user.frozen ? '❄️' : '🔥'}
                         </button>
+                    </td>
+                    <td style="text-align:center">
                         <button class="action-btn btn-delete" 
                                 onclick="window.handleDelete('${user.userId}')" 
                                 title="Delete User">
@@ -522,6 +623,9 @@
                 userTableBody.appendChild(tr);
             });
         }
+
+        // Track which edit row is currently open
+        let activeEditUserId = null;
 
         // Expose helpers to window for onclick handlers
         window.togglePass = (elementId, realPass) => {
@@ -544,6 +648,88 @@
         window.handleDelete = async (userId) => {
             if (confirm(`Are you sure you want to PERMANENTLY delete user ${userId}? This cannot be undone.`)) {
                 await deleteUser(userId);
+            }
+        };
+
+        window.handleEdit = (userId, currentName) => {
+            // If clicking same row, toggle off
+            if (activeEditUserId === userId) {
+                activeEditUserId = null;
+                const existing = document.getElementById(`edit-row-${userId}`);
+                if (existing) existing.remove();
+                return;
+            }
+
+            // Remove any previously open edit row
+            if (activeEditUserId) {
+                const prev = document.getElementById(`edit-row-${activeEditUserId}`);
+                if (prev) prev.remove();
+            }
+            activeEditUserId = userId;
+
+            // Find the main row for this user
+            const mainRow = document.getElementById(`main-row-${userId}`);
+            if (!mainRow) return;
+
+            // Create an edit row below the main row
+            const editTr = document.createElement('tr');
+            editTr.id = `edit-row-${userId}`;
+            editTr.className = 'edit-row';
+            editTr.innerHTML = `
+                <td colspan="5">
+                    <div class="edit-row-inner">
+                        <div class="edit-field-group">
+                            <label>New Username</label>
+                            <input type="text" id="edit-name-${userId}" placeholder="${currentName || userId}" value="${currentName || ''}">
+                        </div>
+                        <div class="edit-field-group">
+                            <label>New Password</label>
+                            <input type="password" id="edit-pass-${userId}" placeholder="Leave blank to keep current">
+                        </div>
+                        <button class="btn-save-edit" onclick="window.handleUpdate('${userId}')">💾 Save</button>
+                        <button class="btn-cancel-edit" onclick="window.handleEdit('${userId}', '')">Cancel</button>
+                        <span class="edit-feedback" id="edit-feedback-${userId}"></span>
+                    </div>
+                </td>
+            `;
+            mainRow.insertAdjacentElement('afterend', editTr);
+        };
+
+        window.handleUpdate = async (userId) => {
+            const nameInput = document.getElementById(`edit-name-${userId}`);
+            const passInput = document.getElementById(`edit-pass-${userId}`);
+            const feedback = document.getElementById(`edit-feedback-${userId}`);
+            const saveBtn = feedback.parentElement.querySelector('.btn-save-edit');
+
+            const fields = {
+                name: nameInput.value,
+                password: passInput.value
+            };
+
+            // Skip empty fields
+            if (!fields.name.trim() && !fields.password.trim()) {
+                feedback.textContent = 'Nothing to save — both fields are empty.';
+                feedback.style.color = '#e67e22';
+                return;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+            const result = await updateUser(userId, fields);
+
+            feedback.textContent = result.message;
+            feedback.style.color = result.success ? '#2ecc71' : '#e74c3c';
+
+            if (result.success) {
+                // Close edit row after a brief success message
+                setTimeout(() => {
+                    activeEditUserId = null;
+                    const editRow = document.getElementById(`edit-row-${userId}`);
+                    if (editRow) editRow.remove();
+                }, 1200);
+            } else {
+                saveBtn.disabled = false;
+                saveBtn.textContent = '💾 Save';
             }
         };
 

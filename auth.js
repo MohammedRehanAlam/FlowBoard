@@ -150,6 +150,33 @@ export async function updateUserStatus(userId, isFrozen) {
 }
 
 /**
+ * Update a user's name and/or password (Admin only).
+ * @param {string} userId 
+ * @param {object} fields - { name?, password? }
+ * @returns {Promise<{success: boolean, message?: string}>}
+ */
+export async function updateUser(userId, fields) {
+    const currentUser = getSession();
+    if (!currentUser || currentUser.role !== 'admin') {
+        return { success: false, message: "Unauthorized: Only Admins can edit users." };
+    }
+    try {
+        const userRef = doc(db, "credentials", userId);
+        const updates = {};
+        if (fields.name !== undefined && fields.name.trim() !== '') updates.name = fields.name.trim();
+        if (fields.password !== undefined && fields.password.trim() !== '') updates.password = fields.password.trim();
+        if (Object.keys(updates).length === 0) {
+            return { success: false, message: "No changes provided." };
+        }
+        await updateDoc(userRef, updates);
+        return { success: true, message: "User updated successfully." };
+    } catch (error) {
+        console.error("Update User Error:", error);
+        return { success: false, message: "Failed to update user: " + error.message };
+    }
+}
+
+/**
  * Delete a user.
  * @param {string} userId 
  */

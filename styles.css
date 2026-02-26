@@ -32,12 +32,11 @@ body {
     background-size: 400% 400%;
     animation: gradientBG 20s ease infinite;
     color: var(--text-main);
-    height: 100vh;
-    height: 100dvh;
-    /* Dynamic viewport height for mobile */
-    width: 100vw;
-    overflow: hidden;
-    /* Prevent body scroll */
+    min-height: 100vh;
+    min-height: 100dvh;
+    width: 100%;
+    overflow-x: hidden;
+    /* vertical scroll allowed — lets mobile browser chrome auto-hide on scroll */
 }
 
 @keyframes gradientBG {
@@ -61,6 +60,8 @@ body {
     height: 100dvh;
     padding: 16px;
     gap: 16px;
+    overflow: hidden;
+    /* Lock the main layout to viewport */
 }
 
 /* Header */
@@ -209,10 +210,13 @@ select:focus {
     display: flex;
     overflow-x: auto;
     overflow-y: hidden;
+    /* Prevent page-level vertical scroll */
     gap: 16px;
     padding: 8px;
+    padding-bottom: 32px;
+    /* Extra breathing room at bottom */
     min-height: 0;
-    /* Important for flex children */
+    /* Important for flex children and visibility on mobile */
     scrollbar-width: thin;
     scrollbar-color: var(--glass-highlight) transparent;
     padding-bottom: 20px;
